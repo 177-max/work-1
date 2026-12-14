@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>学习记录管理</title>
+<style>
+* { box-sizing: border-box; }
+body {
+    font-family: sans-serif;
+    max-width: 600px;
+    margin: 20px auto;
+    padding: 15px;
+    background: #f4f7fa;
+}
+.box {
+    background: #fff;
+    padding: 20px;
+    border-radius: 10px;
+    margin-bottom: 15px;
+}
+input {
+    width: 100%;
+    padding: 8px;
+    margin: 6px 0;
+}
+button {
+    padding: 9px 16px;
+    margin: 5px 3px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+}
+.add-btn { background: #2563eb; color: white; }
+.del-btn { background: #ef4444; color: white; }
+#msg { color: #dc2626; min-height: 22px; }
+.item {
+    padding: 8px;
+    border-bottom: 1px solid #eee;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+</style>
+</head>
+<body>
+
+<div class="box">
+    <h3>添加学习记录</h3>
+    <input type="text" id="kemu" placeholder="科目">
+    <input type="time" id="start">
+    <input type="time" id="end">
+    <button class="add-btn" onclick="addRecord()">添加记录</button>
+    <div id="msg"></div>
+</div>
+
+<div class="box">
+    <h3>学习汇总</h3>
+    <div id="list"></div>
+    <p id="total"></p >
+    <button onclick="clearAll()">清空全部记录</button>
+</div>
+
+<script>
+const MAX = 50;
+let data = JSON.parse(localStorage.getItem("studyList") || "[]");
+
+// 将“时:分”换算成分钟
+function turn(time) {
+    const [h, m] = time.split(":").map(Number);
+    return h * 60 + m;
+}
+
+function showMsg(text) {
+    document.getElementById("msg").innerText = text;
+}
+
+function addRecord() {
+    const kemu = document.getElementById("kemu").value.trim();
+    const start = document.getElementById("start").value;
+    const end = document.getElementById("end").value;
+
+    if (!kemu || !start || !end) {
+        showMsg("请填写完整！");
+        return;
+    }
+
+    if (data.length >= MAX) {
+        showMsg("记录已满，最多 50 条！");
+        return;
+    }
+
+    const startMin = turn(start);
+    const endMin = turn(end);
+
+    if (endMin <= startMin) {
+        showMsg("结束时间必须晚于开始时间！");
+        return;
+    }
+
+    const repeat = data.some(item =>
+        item.kemu === kemu &&
+        item.start === start &&
+        item.end === end
+    );
+
+    if (repeat) {
+        showMsg("这条记录已经存在！");
+        return;
+    }
+
+    data.push({
+        kemu,
+        start,
+        end,
+        time: endMin - startMin
+    });
+
+    localStorage.setItem("studyList", JSON.stringify(data));
+    showMsg("录入成功！");
+
+    document.getElementById("kemu").value = "";
+    document.getElementById("start").value = "";
+    document.getElementById("end").value = "";
+    render();
+}
+
+function render() {
+    const list = document.getElementById("list");
+    list.innerHTML = "";
+    let sum = 0;
+
+    data.forEach((item, index) => {
+        sum += item.time;
+
+        const div = document.createElement("div");
+        div.className = "item";
+        div.innerHTML = `
+            <span>${item.kemu}｜${item.start}～${item.end}｜${item.time} 分钟</span>
+            <button class="del-btn" onclick="del(${index})">删除</button>
+        `;
+        list.appendChild(div);
+    });
+
+    document.getElementById("total").innerText =
+        `总学习时长：${sum} 分钟`;
+}
+
+function del(index) {
+    data.splice(index, 1);
+    localStorage.setItem("studyList", JSON.stringify(data));
+    render();
+}
+
+function clearAll() {
+    if (!confirm("确定清空全部记录吗？")) return;
+    data = [];
+    localStorage.removeItem("studyList");
+    render();
+}
+
+render();
+</script>
+
+</body>
+</html>
